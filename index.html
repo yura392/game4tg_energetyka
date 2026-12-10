@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Енергетика</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0; overflow: hidden; background: #090d16;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            color: #f8fafc; touch-action: none;
+        }
+        canvas { display: block; width: 100vw; height: 45vh; }
+
+        /* Верхній HUD у стилі Glassmorphism */
+        #hud {
+            position: absolute; top: 10px; left: 10px; right: 10px;
+            padding: 8px 12px;
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 16px;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+            z-index: 10;
+        }
+        .stat {
+            display: flex; align-items: center; gap: 6px;
+            font-size: 14px; font-weight: 700; letter-spacing: 0.3px;
+        }
+        .money { color: #4ade80; text-shadow: 0 0 12px rgba(74, 222, 128, 0.3); }
+        .time-pill {
+            background: rgba(255, 255, 255, 0.08);
+            padding: 4px 10px; border-radius: 10px; font-variant-numeric: tabular-nums;
+        }
+        #speedBtn {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white; padding: 6px 14px; border-radius: 12px;
+            font-size: 13px; font-weight: 700; cursor: pointer;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+            transition: transform 0.1s ease;
+        }
+        #speedBtn:active { transform: scale(0.93); }
+
+        /* Нижня панель керування */
+        #controls {
+            height: 55vh; background: linear-gradient(180deg, #0f172a 0%, #090d16 100%);
+            padding: 12px 14px;
+            display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
+        }
+        .section-title {
+            font-size: 11px; font-weight: 700; text-transform: uppercase;
+            color: #64748b; letter-spacing: 1px; margin-bottom: -4px;
+        }
+
+        /* Картка енергобалансу */
+        .energy-panel {
+            background: rgba(30, 41, 59, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 14px; padding: 10px 12px;
+            display: flex; flex-direction: column; gap: 8px;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        }
+        .energy-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #cbd5e1; }
+        .energy-val { font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; }
+        .solar-color { color: #fde047; }
+        .bat-color { color: #38bdf8; }
+
+        /* Показники персонажа */
+        .status-bars { display: flex; gap: 10px; }
+        .bar-wrap {
+            flex: 1; background: rgba(30, 41, 59, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px; padding: 7px 10px; font-size: 12px; font-weight: 600;
+        }
+        .bar-header { display: flex; justify-content: space-between; margin-bottom: 5px; }
+        .bar-bg {
+            height: 7px; background: rgba(15, 23, 42, 0.8);
+            border-radius: 99px; overflow: hidden;
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+        }
+        .bar-fill { height: 100%; border-radius: 99px; transition: width 0.25s ease, background-color 0.25s ease; }
+
+        /* Кнопки приладів */
+        .appliances { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        .app-btn {
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: #94a3b8; padding: 9px 10px; border-radius: 14px;
+            text-align: left; font-size: 12px;
+            display: flex; justify-content: space-between; align-items: center;
+            transition: all 0.15s ease; cursor: pointer;
+        }
+        .app-btn:active { transform: scale(0.96); }
+        .app-btn.on {
+            background: linear-gradient(135deg, rgba(20, 83, 45, 0.55), rgba(15, 23, 42, 0.8));
+            border-color: rgba(74, 222, 128, 0.5);
+            color: #f8fafc;
+            box-shadow: 0 4px 15px rgba(34, 197, 94, 0.15);
+        }
+        .app-btn.no-power {
+            background: linear-gradient(135deg, rgba(127, 29, 29, 0.55), rgba(15, 23, 42, 0.8));
+            border-color: rgba(248, 113, 113, 0.5);
+            color: #fecaca;
+        }
+        .app-badge {
+            font-size: 10px; font-weight: 800; padding: 3px 6px;
+            border-radius: 6px; background: rgba(0, 0, 0, 0.3);
+        }
+        .app-btn.on .app-badge { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
+        .app-btn.no-power .app-badge { background: rgba(239, 68, 68, 0.25); color: #f87171; }
+
+        /* Кнопки магазину */
+        .shop { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-bottom: 6px; }
+        .buy-btn {
+            background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white; padding: 10px 6px; border-radius: 14px;
+            font-size: 12px; font-weight: 700; text-align: center;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+            box-shadow: 0 4px 14px rgba(29, 78, 216, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+            transition: all 0.15s ease; cursor: pointer;
+        }
+        .buy-btn:active:not(:disabled) { transform: translateY(2px) scale(0.97); }
+        .buy-btn:disabled {
+            background: rgba(30, 41, 59, 0.6);
+            border-color: rgba(255, 255, 255, 0.05);
+            color: #475569; box-shadow: none; cursor: not-allowed;
+        }
+        .price-tag {
+            background: rgba(0, 0, 0, 0.25); padding: 2px 8px;
+            border-radius: 8px; font-size: 11px; font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+<!-- Модальне вікно програшу -->
+<div id="gameOverModal" style="display: none; position: fixed; inset: 0; background: rgba(9, 13, 22, 0.88); backdrop-filter: blur(8px); z-index: 100; align-items: center; justify-content: center; padding: 20px;">
+    <div style="background: #1e293b; border: 1px solid rgba(248, 113, 113, 0.4); border-radius: 20px; padding: 24px; max-width: 340px; width: 100%; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.6);">
+        <div style="font-size: 42px; margin-bottom: 10px;">⚠️</div>
+        <h2 style="margin: 0 0 10px; color: #f87171; font-size: 22px;">Гру закінчено!</h2>
+        <p id="gameOverReason" style="margin: 0 0 20px; color: #cbd5e1; font-size: 14px; line-height: 1.5;"></p>
+        <button id="restartAfterLossBtn" style="width: 100%; background: linear-gradient(135deg, #ef4444, #dc2626); border: none; color: white; padding: 12px; border-radius: 12px; font-size: 15px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 15px rgba(239, 68, 68, 0.4);">
+            🔄 Почати заново
+        </button>
+    </div>
+</div>
+
+<div id="hud">
+    <div class="stat money">💰 <span id="moneyVal">250</span> егрн</div>
+    <div class="stat time-pill">🕒 <span id="timeVal">08:00</span></div>
+    <div style="display: flex; gap: 6px;">
+        <button id="speedBtn">🎬 x5 (4 хв)</button>
+        <button id="soundBtn" title="Звук" style="background: rgba(56, 189, 248, 0.2); border: 1px solid rgba(56, 189, 248, 0.4); color: #7dd3fc; padding: 6px 10px; border-radius: 12px; font-weight: bold; cursor: pointer;">🔊</button>
+        <button id="resetBtn" title="Почати спочатку" style="background: rgba(239, 68, 68, 0.25); border: 1px solid rgba(248, 113, 113, 0.4); color: #fca5a5; padding: 6px 10px; border-radius: 12px; font-weight: bold; cursor: pointer;">🔄</button>
+    </div>
+</div>
+
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="controls">
+    <div class="energy-panel">
+        <div class="energy-row">
+            <span>☀️ Сонячні панелі (<span id="panelCount">1</span> шт)</span>
+            <span class="energy-val solar-color"><span id="genVal">0.00</span> / <span id="maxGenVal">1.0</span> кВт</span>
+        </div>
+        <div class="energy-row">
+            <span>⚡ Баланс мережі</span>
+            <span class="energy-val" id="netPowerVal">0.00 кВт</span>
+        </div>
+        <div>
+            <div class="energy-row" style="margin-bottom: 4px;">
+                <span>🔋 Заряд АКБ (<span id="batCount">1</span> шт)</span>
+                <span class="energy-val bat-color"><span id="batVal">0.50</span> / <span id="batMaxVal">1.0</span> кВт·год (<span id="batPct">50</span>%)</span>
+            </div>
+            <div class="bar-bg"><div id="batBar" class="bar-fill" style="width: 50%; background: #38bdf8;"></div></div>
+        </div>
+    </div>
+
+    <div class="status-bars">
+        <div class="bar-wrap">
+            <div class="bar-header"><span>🍲 Ситість</span><span id="hungerText">100%</span></div>
+            <div class="bar-bg"><div id="hungerBar" class="bar-fill" style="width: 100%; background: linear-gradient(90deg, #ea580c, #fb923c);"></div></div>
+        </div>
+        <div class="bar-wrap">
+            <div class="bar-header"><span>🌡️ Тепло</span><span id="warmthText">100%</span></div>
+            <div class="bar-bg"><div id="warmthBar" class="bar-fill" style="width: 100%; background: linear-gradient(90deg, #0284c7, #38bdf8);"></div></div>
+        </div>
+    </div>
+
+    <div class="section-title">Електроприлади</div>
+    <div class="appliances" id="appList"></div>
+
+    <div class="section-title">Магазин обладнання</div>
+    <div class="shop">
+        <button class="buy-btn" id="buyPanelBtn">
+            <div>☀️ Панель</div>
+            <div class="price-tag" id="panelCost">100 егрн</div>
+        </button>
+        <button class="buy-btn" id="buyBatBtn">
+            <div>🔋 АКБ +1 кВт</div>
+            <div class="price-tag" id="batCost">100 егрн</div>
+        </button>
+        <button class="buy-btn" id="upgradePcBtn">
+            <div>💻 ПК Рів.<span id="pcLvl">1</span></div>
+            <div class="price-tag" id="pcCost">150 егрн</div>
+        </button>
+    </div>
+
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight * 0.45;
+}
+window.addEventListener('resize', resize);
+resize();
+if (window.Telegram && window.Telegram.WebApp) {
+    window.Telegram.WebApp.ready();
+    window.Telegram.WebApp.expand();
+}
+
+
+let isGameOver = false;
+
+const state = {
+    money: 350,
+    timeMinutes: 600,
+    timeSpeed: 1,
+    boostTimer: 0,
+    panels: 2,
+    panelCost: 100,
+    batteries: 2,
+    batCost: 100,
+    storedEnergy: 2.0,
+    pcLevel: 1,
+    pcIncomePer20Min: 100,
+    pcUpgradeCost: 150,
+    hunger: 100,
+    warmth: 100,
+    animTime: 0,
+    appliances: [
+        { id: 'stove',  name: '🍳 Електроплита', power: 0.8, enabled: true, working: true },
+        { id: 'boiler', name: '🔥 Електрокотел', power: 1.0, enabled: true, working: true },
+        { id: 'heater', name: '🚿 Водонагрівач', power: 0.6, enabled: true, working: true },
+        { id: 'pc',     name: '💻 Комп\'ютер',   power: 0.5, enabled: true, working: true }
+    ]
+};
+
+// ==========================================
+// ЗВУКОВИЙ РУШІЙ (Web Audio API)
+// ==========================================
+let soundEnabled = true;
+let audioCtx = null;
+let lastWarnTime = 0;
+// ==========================================
+// ==========================================
+// М'ЯКА ФОНОВА МЕЛОДІЯ "СОНЯЧНИЙ РАНОК" (Авторська)
+// ==========================================
+let bgmStarted = false;
+let bgmStep = 0;
+
+// Спокійний перебір нот у тональності Фа-мажор (теплий, затишний настрій)
+const electricMelody = [
+    349.23, 0, 440.00, 523.25, 0, 659.25, 523.25, 440.00, // Фа - Ля - До - Мі - До - Ля
+    392.00, 0, 493.88, 587.33, 0, 698.46, 587.33, 493.88, // Соль - Сі - Ре - Фа - Ре - Сі
+    329.63, 0, 392.00, 493.88, 0, 587.33, 493.88, 392.00, // Мі - Соль - Сі - Ре - Сі - Соль
+    349.23, 0, 440.00, 523.25, 440.00, 0, 0, 0            // Фа - Ля - До - Ля (пауза)
+];
+
+function startBackgroundMusic() {
+    if (bgmStarted) return;
+    bgmStarted = true;
+
+    setInterval(() => {
+        if (!soundEnabled || isGameOver) return;
+        if (!audioCtx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) audioCtx = new AudioContext();
+        }
+        if (!audioCtx || audioCtx.state === 'suspended') return;
+
+        const freq = electricMelody[bgmStep % electricMelody.length];
+        bgmStep++;
+
+        if (freq > 0) {
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            // 'triangle' звучить м'яко й тепло, як електропіаніно або флейта
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+
+            // Плавне наростання та довге затихання ноти
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.04, now + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.36);
+        }
+    }, 240); // Розмірений, приємний темп
+}
+
+window.addEventListener('pointerdown', startBackgroundMusic, { once: true });
+
+
+
+function startBackgroundMusic() {
+    if (bgmStarted) return;
+    bgmStarted = true;
+
+    setInterval(() => {
+        if (!soundEnabled || isGameOver) return;
+        if (!audioCtx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) audioCtx = new AudioContext();
+        }
+        if (!audioCtx || audioCtx.state === 'suspended') return;
+
+        const freq = electricMelody[bgmStep % electricMelody.length];
+        bgmStep++;
+
+        if (freq > 0) {
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            // Прямокутна хвиля (square) дає фірмовий 8-бітний звук приставки NES/Dendy
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(freq, now);
+
+            // Дуже тиха гучність (0.025), щоб музика була ненав'язливою
+            gain.gain.setValueAtTime(0.025, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.14);
+        }
+    }, 165); // Темп бадьорого 8-бітного маршу
+}
+
+// Браузери та Android дозволяють запуск музики лише після першого дотику гравця
+window.addEventListener('pointerdown', startBackgroundMusic, { once: true });
+
+
+function playSound(type) {
+    if (!soundEnabled) return;
+    if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+    }
+    if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === 'click') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(600, now);
+        osc.frequency.exponentialRampToValueAtTime(300, now + 0.06);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
+        osc.start(now);
+        osc.stop(now + 0.06);
+    } else if (type === 'buy') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.08);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+        osc.start(now);
+        osc.stop(now + 0.22);
+    } else if (type === 'upgrade') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.setValueAtTime(554.37, now + 0.07);
+        osc.frequency.setValueAtTime(659.25, now + 0.14);
+        osc.frequency.setValueAtTime(880, now + 0.21);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.35);
+    } else if (type === 'warn') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.linearRampToValueAtTime(180, now + 0.2);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+        osc.start(now);
+        osc.stop(now + 0.2);
+    } else if (type === 'gameover') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(300, now);
+        osc.frequency.linearRampToValueAtTime(90, now + 0.6);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+        osc.start(now);
+        osc.stop(now + 0.6);
+    }
+}
+
+document.getElementById('soundBtn').onclick = (e) => {
+    soundEnabled = !soundEnabled;
+    e.currentTarget.textContent = soundEnabled ? '🔊' : '🔇';
+    if (soundEnabled) playSound('click');
+};
+
+
+// ==========================================
+// АВТОЗБЕРЕЖЕННЯ ПРОГРЕСУ (LocalStorage)
+// ==========================================
+const SAVE_KEY = 'energetyka_save_v1';
+
+async function saveGame() {
+    if (isGameOver) return;
+    const dataToSave = {
+        money: state.money,
+        timeMinutes: state.timeMinutes,
+        boostTimer: state.boostTimer,
+        panels: state.panels,
+        panelCost: state.panelCost,
+        batteries: state.batteries,
+        batCost: state.batCost,
+        storedEnergy: state.storedEnergy,
+        pcLevel: state.pcLevel,
+        pcIncomePer20Min: state.pcIncomePer20Min,
+        pcUpgradeCost: state.pcUpgradeCost,
+        hunger: state.hunger,
+        warmth: state.warmth,
+        appliances: state.appliances.map(a => ({ id: a.id, power: a.power, enabled: a.enabled }))
+    };
+    const jsonStr = JSON.stringify(dataToSave);
+
+    // 1. Зберігаємо в кеш браузера
+    localStorage.setItem(SAVE_KEY, jsonStr);
+
+    // 2. Зберігаємо в нативну пам'ять Android (якщо запущено на смартфоні)
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences) {
+        await window.Capacitor.Plugins.Preferences.set({ key: SAVE_KEY, value: jsonStr });
+    }
+}
+
+async function loadGame() {
+    let raw = localStorage.getItem(SAVE_KEY);
+
+    // Читаємо з нативної пам'яті Android як пріоритетне джерело
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences) {
+        try {
+            const res = await window.Capacitor.Plugins.Preferences.get({ key: SAVE_KEY });
+            if (res && res.value) raw = res.value;
+        } catch (e) {
+            console.error('Помилка читання Preferences:', e);
+        }
+    }
+
+    if (!raw) return;
+    try {
+        const saved = JSON.parse(raw);
+        if (typeof saved.money === 'number' && !isNaN(saved.money)) state.money = saved.money;
+        if (typeof saved.timeMinutes === 'number') state.timeMinutes = saved.timeMinutes;
+        if (typeof saved.boostTimer === 'number') state.boostTimer = saved.boostTimer;
+        if (typeof saved.panels === 'number') state.panels = saved.panels;
+        if (typeof saved.panelCost === 'number' && !isNaN(saved.panelCost)) state.panelCost = saved.panelCost;
+        if (typeof saved.batteries === 'number') state.batteries = saved.batteries;
+        if (typeof saved.batCost === 'number' && !isNaN(saved.batCost)) state.batCost = saved.batCost;
+        if (typeof saved.storedEnergy === 'number') state.storedEnergy = saved.storedEnergy;
+        if (typeof saved.pcLevel === 'number') state.pcLevel = saved.pcLevel;
+        if (typeof saved.pcIncomePer20Min === 'number') state.pcIncomePer20Min = saved.pcIncomePer20Min;
+        if (typeof saved.pcUpgradeCost === 'number') state.pcUpgradeCost = saved.pcUpgradeCost;
+        if (typeof saved.hunger === 'number') state.hunger = saved.hunger;
+        if (typeof saved.warmth === 'number') state.warmth = saved.warmth;
+        if (state.hunger <= 5) state.hunger = 50;
+        if (state.warmth <= 5) state.warmth = 50;
+
+        if (Array.isArray(saved.appliances)) {
+            saved.appliances.forEach(sApp => {
+                const target = state.appliances.find(a => a.id === sApp.id);
+                if (target) {
+                    if (typeof sApp.power === 'number') target.power = sApp.power;
+                    if (typeof sApp.enabled === 'boolean') target.enabled = sApp.enabled;
+                }
+            });
+        }
+        renderApplianceButtons();
+    } catch (e) {
+        console.error('Помилка завантаження збереження:', e);
+    }
+}
+
+async function clearSave() {
+    localStorage.removeItem(SAVE_KEY);
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences) {
+        await window.Capacitor.Plugins.Preferences.remove({ key: SAVE_KEY });
+    }
+}
+
+// Завантажуємо прогрес при старті гри
+loadGame();
+
+// Зберігаємо кожні 2 секунди та миттєво при згортанні додатку на телефоні
+setInterval(saveGame, 2000);
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saveGame();
+});
+window.addEventListener('pagehide', saveGame);
+
+// Кнопка повного скидання прогресу
+document.getElementById('resetBtn').onclick = async () => {
+    if (confirm('Ви точно хочете скинути весь прогрес і почати гру заново?')) {
+        isGameOver = true; // Миттєво блокуємо фонове автозбереження
+        await clearSave();
+        location.reload();
+    }
+};
+
+// Зірки та хмари для красивого фону
+const stars = Array.from({ length: 35 }, () => ({
+    x: Math.random(), y: Math.random() * 0.55, r: Math.random() * 1.5 + 0.5, phase: Math.random() * 6
+}));
+const clouds = [
+    { x: 0.15, y: 0.18, s: 1.0, speed: 0.008 },
+    { x: 0.65, y: 0.26, s: 0.75, speed: 0.005 },
+    { x: 0.85, y: 0.14, s: 0.9, speed: 0.007 }
+];
+
+function getSolarFactor() {
+    const min = state.timeMinutes % 1440;
+    if (min < 360 || min > 1200) return 0;
+    const progress = (min - 360) / (1200 - 360);
+    return Math.sin(progress * Math.PI);
+}
+
+function updateSimulation(dt) {
+    state.animTime += dt;
+
+    if (state.boostTimer > 0) {
+        state.boostTimer -= dt;
+        state.timeSpeed = 5;
+        if (state.boostTimer <= 0) {
+            state.boostTimer = 0;
+            state.timeSpeed = 1;
+        }
+    }
+
+    const batPct = (state.storedEnergy / state.batteries) * 100;
+    if ((batPct < 15 || state.hunger < 25 || state.warmth < 25) && state.animTime - lastWarnTime > 10) {
+        playSound('warn');
+        lastWarnTime = state.animTime;
+    }
+
+    // Далі йде ваш основний розрахунок часу, генерації та приладів...
+
+    clouds.forEach(c => {
+        c.x += c.speed * dt;
+        if (c.x > 1.2) c.x = -0.2;
+    });
+
+    const gameMinutesPassed = dt * state.timeSpeed;
+    const gameHoursPassed = gameMinutesPassed / 60;
+    state.timeMinutes += gameMinutesPassed;
+
+    const sunFactor = getSolarFactor();
+    const currentGenKw = state.panels * 1.0 * sunFactor;
+
+    let availableKw = currentGenKw;
+    const maxBatteryDischargeKw = gameHoursPassed > 0 ? (state.storedEnergy / gameHoursPassed) : 0;
+    let totalUsedKw = 0;
+
+    state.appliances.forEach(app => {
+        if (!app.enabled) {
+            app.working = false;
+            return;
+        }
+        if (availableKw + maxBatteryDischargeKw >= totalUsedKw + app.power) {
+            app.working = true;
+            totalUsedKw += app.power;
+        } else {
+            app.working = false;
+        }
+    });
+
+    const netKw = currentGenKw - totalUsedKw;
+    state.storedEnergy += netKw * gameHoursPassed;
+    const maxCapacity = state.batteries * 1.0;
+    state.storedEnergy = Math.max(0, Math.min(maxCapacity, state.storedEnergy));
+
+    const pc = state.appliances.find(a => a.id === 'pc');
+    if (pc.working) {
+        const incomePerMin = state.pcIncomePer20Min / 20;
+        state.money += incomePerMin * gameMinutesPassed;
+    }
+
+    const stove = state.appliances.find(a => a.id === 'stove');
+    const boiler = state.appliances.find(a => a.id === 'boiler');
+    const heater = state.appliances.find(a => a.id === 'heater');
+
+    if (stove.working) {
+        state.hunger = Math.min(100, state.hunger + 1.5 * gameMinutesPassed);
+    } else {
+        state.hunger = Math.max(0, state.hunger - 0.8 * gameMinutesPassed);
+    }
+
+    let heatChange = 0;
+    heatChange += boiler.working ? 1.0 : -0.7;
+    heatChange += heater.working ? 0.6 : -0.4;
+    state.warmth = Math.max(0, Math.min(100, state.warmth + heatChange * gameMinutesPassed));
+
+    if (state.hunger <= 0 || state.warmth <= 0) {
+        const reason = state.hunger <= 0 ? 'Персонаж занадто зголоднів без електроплити!' : 'Персонаж замерз без опалення та гарячої води!';
+        if (state.hunger <= 0 || state.warmth <= 0) {
+        const reason = state.hunger <= 0 ? 'Персонаж занадто зголоднів без електроплити!' : 'Персонаж замерз без опалення та гарячої води!';
+        localStorage.removeItem(SAVE_KEY);
+        alert('Гра закінчена! ' + reason);
+        location.reload();
+    }
+
+        alert('Гра закінчена! ' + reason);
+        location.reload();
+    }
+
+    updateUI(currentGenKw, netKw);
+}
+
+const appListEl = document.getElementById('appList');
+
+function renderApplianceButtons() {
+    appListEl.innerHTML = '';
+    state.appliances.forEach(app => {
+        const btn = document.createElement('button');
+        btn.className = 'app-btn' + (app.enabled ? (app.working ? ' on' : ' no-power') : '');
+        const statusText = !app.enabled ? 'ВИМК' : (app.working ? 'ОНЛАЙН' : 'НЕМАЄ КВТ');
+        btn.innerHTML = '<div><div style="font-weight:700;margin-bottom:2px">' + app.name + '</div><small style="opacity:0.75">' + app.power.toFixed(2) + ' кВт</small></div><span class="app-badge">' + statusText + '</span>';
+        btn.onclick = () => {
+            app.enabled = !app.enabled;
+            renderApplianceButtons();
+        };
+        appListEl.appendChild(btn);
+    });
+}
+
+function updateUI(currentGenKw, netKw) {
+    document.getElementById('moneyVal').textContent = Math.floor(state.money);
+
+    const totalMins = Math.floor(state.timeMinutes) % 1440;
+    const hh = String(Math.floor(totalMins / 60)).padStart(2, '0');
+    const mm = String(totalMins % 60).padStart(2, '0');
+    document.getElementById('timeVal').textContent = hh + ':' + mm;
+    const speedBtn = document.getElementById('speedBtn');
+    if (state.boostTimer > 0) {
+        const bMin = Math.floor(state.boostTimer / 60);
+        const bSec = String(Math.floor(state.boostTimer % 60)).padStart(2, '0');
+        speedBtn.textContent = '⏩ x5 (' + bMin + ':' + bSec + ')';
+        speedBtn.style.background = 'linear-gradient(135deg, #10b981, #059669)';
+    } else if (!speedBtn.dataset.loading) {
+        speedBtn.textContent = '🎬 x5 (4 хв)';
+        speedBtn.style.background = 'linear-gradient(135deg, #3b82f6, #2563eb)';
+    }
+
+
+    document.getElementById('panelCount').textContent = state.panels;
+    document.getElementById('genVal').textContent = currentGenKw.toFixed(2);
+    document.getElementById('maxGenVal').textContent = state.panels.toFixed(1);
+
+    const netEl = document.getElementById('netPowerVal');
+    const sign = netKw > 0 ? '+' : '';
+    netEl.textContent = sign + netKw.toFixed(2) + ' кВт';
+    netEl.style.color = netKw > 0.01 ? '#4ade80' : (netKw < -0.01 ? '#f87171' : '#94a3b8');
+
+    const batPct = Math.round((state.storedEnergy / state.batteries) * 100);
+    document.getElementById('batCount').textContent = state.batteries;
+    document.getElementById('batVal').textContent = state.storedEnergy.toFixed(2);
+    document.getElementById('batMaxVal').textContent = state.batteries.toFixed(1);
+    document.getElementById('batPct').textContent = batPct;
+
+    const batBar = document.getElementById('batBar');
+    batBar.style.width = batPct + '%';
+    batBar.style.background = batPct > 50
+        ? 'linear-gradient(90deg, #0284c7, #38bdf8)'
+        : (batPct > 20 ? 'linear-gradient(90deg, #ca8a04, #facc15)' : 'linear-gradient(90deg, #dc2626, #f87171)');
+
+    document.getElementById('hungerText').textContent = Math.round(state.hunger) + '%';
+    document.getElementById('hungerBar').style.width = state.hunger + '%';
+    document.getElementById('warmthText').textContent = Math.round(state.warmth) + '%';
+    document.getElementById('warmthBar').style.width = state.warmth + '%';
+
+    document.getElementById('panelCost').textContent = Math.round(state.panelCost) + ' егрн';
+    document.getElementById('batCost').textContent = Math.round(state.batCost) + ' егрн';
+    document.getElementById('pcLvl').textContent = state.pcLevel;
+    document.getElementById('pcCost').textContent = Math.round(state.pcUpgradeCost) + ' егрн';
+
+    document.getElementById('buyPanelBtn').disabled = state.money < Math.round(state.panelCost);
+    document.getElementById('buyBatBtn').disabled = state.money < Math.round(state.batCost);
+    document.getElementById('upgradePcBtn').disabled = state.money < Math.round(state.pcUpgradeCost);
+
+    const btns = appListEl.children;
+    state.appliances.forEach((app, idx) => {
+        if (btns[idx]) {
+            btns[idx].className = 'app-btn' + (app.enabled ? (app.working ? ' on' : ' no-power') : '');
+            btns[idx].querySelector('.app-badge').textContent = !app.enabled ? 'ВИМК' : (app.working ? 'ОНЛАЙН' : 'НЕМАЄ КВТ');
+        }
+    });
+}
+
+document.getElementById('buyPanelBtn').onclick = () => {
+    const cost = Math.round(state.panelCost);
+    if (state.money >= cost) {
+        state.money -= cost;
+        state.panels += 1;
+        state.panelCost *= 1.05;
+    }
+};
+document.getElementById('buyBatBtn').onclick = () => {
+    const cost = Math.round(state.batCost);
+    if (state.money >= cost) {
+        state.money -= cost;
+        state.batteries += 1;
+        state.batCost *= 1.05;
+    }
+};
+document.getElementById('upgradePcBtn').onclick = () => {
+    if (state.money >= state.pcUpgradeCost) {
+        state.money -= state.pcUpgradeCost;
+        state.pcLevel += 1;
+        state.pcIncomePer20Min *= 1.20;
+        const pc = state.appliances.find(a => a.id === 'pc');
+        pc.power *= 1.30;
+        state.pcUpgradeCost *= 1.5;
+        renderApplianceButtons();
+    }
+};
+document.getElementById('speedBtn').onclick = async (e) => {
+    const btn = e.currentTarget;
+    if (state.boostTimer > 0 || btn.dataset.loading) return;
+
+    btn.dataset.loading = 'true';
+
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob) {
+        const { AdMob, RewardAdPluginEvents } = window.Capacitor.Plugins;
+        btn.textContent = '⏳ Реклама...';
+        try {
+            await AdMob.initialize();
+            const listener = await AdMob.addListener(RewardAdPluginEvents.Rewarded, () => {
+                state.boostTimer = 240;
+                state.timeSpeed = 5;
+                listener.remove();
+            });
+            await AdMob.prepareRewardVideoAd({
+                adId: 'ca-app-pub-3940256099942544/5224354917',
+                isTesting: true
+            });
+            await AdMob.showRewardVideoAd();
+        } catch (err) {
+            alert('Не вдалося завантажити рекламу.');
+        } finally {
+            delete btn.dataset.loading;
+        }
+    } else {
+        btn.textContent = '⏳ Реклама (3с)...';
+        setTimeout(() => {
+            state.boostTimer = 240;
+            state.timeSpeed = 5;
+            delete btn.dataset.loading;
+        }, 3000);
+    }
+};
+
+
+function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+}
+
+function drawCloud(x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 18, 0, Math.PI * 2);
+    ctx.arc(16, -5, 22, 0, Math.PI * 2);
+    ctx.arc(36, 0, 17, 0, Math.PI * 2);
+    ctx.arc(18, 6, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+}
+
+function renderScene() {
+    const w = canvas.width;
+    const h = canvas.height;
+    const sunFactor = getSolarFactor();
+
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.8);
+    if (sunFactor > 0.35) {
+        skyGrad.addColorStop(0, '#0284c7');
+        skyGrad.addColorStop(0.65, '#38bdf8');
+        skyGrad.addColorStop(1, '#bae6fd');
+    } else if (sunFactor > 0) {
+        skyGrad.addColorStop(0, '#1e1b4b');
+        skyGrad.addColorStop(0.5, '#9d174d');
+        skyGrad.addColorStop(1, '#f97316');
+    } else {
+        skyGrad.addColorStop(0, '#020617');
+        skyGrad.addColorStop(0.6, '#0f172a');
+        skyGrad.addColorStop(1, '#1e293b');
+    }
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    if (sunFactor < 0.25) {
+        const starAlpha = (0.25 - sunFactor) * 4;
+        stars.forEach(s => {
+            const twinkle = 0.5 + 0.5 * Math.sin(state.animTime * 3 + s.phase);
+            ctx.fillStyle = 'rgba(255, 255, 255, ' + (starAlpha * twinkle) + ')';
+            ctx.beginPath();
+            ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
+            ctx.fill();
+        });
+    }
+
+    const min = state.timeMinutes % 1440;
+    if (sunFactor > 0) {
+        const sunX = w * ((min - 360) / 840);
+        const sunY = h * 0.48 - Math.sin(((min - 360) / 840) * Math.PI) * (h * 0.34);
+        const glow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 55);
+        glow.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+        glow.addColorStop(0.4, 'rgba(253, 224, 71, 0.35)');
+        glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 55, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 18, 0, Math.PI * 2);
+        ctx.fill();
+    } else {
+        ctx.fillStyle = '#f1f5f9';
+        ctx.shadowColor = '#e2e8f0';
+        ctx.shadowBlur = 15;
+        ctx.beginPath();
+        ctx.arc(w * 0.82, h * 0.24, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+    }
+
+    if (sunFactor > 0.15) {
+        ctx.globalAlpha = Math.min(0.85, sunFactor);
+        clouds.forEach(c => drawCloud(c.x * w, c.y * h, c.s));
+        ctx.globalAlpha = 1;
+    }
+
+    const groundY = h * 0.78;
+    ctx.fillStyle = sunFactor > 0.2 ? '#166534' : '#064e3b';
+    ctx.beginPath();
+    ctx.moveTo(0, groundY);
+    ctx.quadraticCurveTo(w * 0.25, groundY - 35, w * 0.55, groundY - 10);
+    ctx.quadraticCurveTo(w * 0.8, groundY - 30, w, groundY - 5);
+    ctx.lineTo(w, h);
+    ctx.lineTo(0, h);
+    ctx.fill();
+
+    // 6. Передній газон із градієнтом
+    const grassGrad = ctx.createLinearGradient(0, groundY, 0, h);
+    if (sunFactor > 0.2) {
+        grassGrad.addColorStop(0, '#22c55e');
+        grassGrad.addColorStop(1, '#15803d');
+    } else {
+        grassGrad.addColorStop(0, '#065f46');
+        grassGrad.addColorStop(1, '#022c22');
+    }
+    ctx.fillStyle = grassGrad;
+    ctx.fillRect(0, groundY, w, h - groundY);
+
+    // 7. Сучасний котедж
+    const houseW = Math.min(230, w * 0.62);
+    const houseH = h * 0.40;
+    const houseX = (w - houseW) / 2;
+    const houseY = groundY - houseH;
+
+    // Тінь під будинком
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    roundRect(ctx, houseX - 8, groundY - 4, houseW + 16, 10, 5);
+    ctx.fill();
+
+    // Димар
+    const boilerWorking = state.appliances.find(a => a.id === 'boiler').working;
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(houseX + houseW * 0.72, houseY - 48, 18, 35);
+    if (boilerWorking) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+        const puffY = (state.animTime * 20) % 25;
+        ctx.beginPath();
+        ctx.arc(houseX + houseW * 0.72 + 9, houseY - 54 - puffY, 6 + puffY * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Фасад будинку
+    const wallGrad = ctx.createLinearGradient(houseX, houseY, houseX + houseW, houseY);
+    wallGrad.addColorStop(0, '#f8fafc');
+    wallGrad.addColorStop(0.85, '#e2e8f0');
+    wallGrad.addColorStop(1, '#cbd5e1');
+    ctx.fillStyle = wallGrad;
+    roundRect(ctx, houseX, houseY, houseW, houseH, 4);
+    ctx.fill();
+
+    // Цоколь
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(houseX, groundY - 10, houseW, 10);
+
+    // Дерев'яні вхідні двері
+    const doorW = 30;
+    const doorH = houseH * 0.56;
+    const doorX = houseX + houseW * 0.45;
+    const doorY = groundY - 10 - doorH;
+    ctx.fillStyle = '#78350f';
+    roundRect(ctx, doorX, doorY, doorW, doorH, 3);
+    ctx.fill();
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Ручка дверей
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(doorX + doorW - 6, doorY + doorH * 0.55, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Вікно зі світлом і рамою
+    const winSize = Math.min(44, houseH * 0.42);
+    const winX = houseX + 24;
+    const winY = houseY + houseH * 0.25;
+    const anyWorking = state.appliances.some(a => a.working);
+
+    if (anyWorking) {
+        ctx.shadowColor = '#fde047';
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = '#fef08a';
+    } else {
+        ctx.fillStyle = '#1e293b';
+    }
+    roundRect(ctx, winX, winY, winSize, winSize, 4);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(winX + winSize / 2, winY);
+    ctx.lineTo(winX + winSize / 2, winY + winSize);
+    ctx.moveTo(winX, winY + winSize / 2);
+    ctx.lineTo(winX + winSize, winY + winSize / 2);
+    ctx.stroke();
+
+    // Об'ємний дах з черепиці
+    const roofGrad = ctx.createLinearGradient(0, houseY - 58, 0, houseY + 4);
+    roofGrad.addColorStop(0, '#b91c1c');
+    roofGrad.addColorStop(1, '#7f1d1d');
+    ctx.fillStyle = roofGrad;
+    ctx.beginPath();
+    ctx.moveTo(houseX - 16, houseY + 4);
+    ctx.lineTo(houseX + houseW / 2, houseY - 58);
+    ctx.lineTo(houseX + houseW + 16, houseY + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#450a0a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 8. Деталізовані сонячні панелі на даху
+    const maxVisiblePanels = Math.min(state.panels, 8);
+    for (let i = 0; i < maxVisiblePanels; i++) {
+        const col = i % 4;
+        const row = Math.floor(i / 4);
+        const pw = 36;
+        const ph = 14;
+        const px = houseX + 24 + col * 44;
+        const py = houseY - 22 - row * 17;
+
+        ctx.fillStyle = '#1e3a8a';
+        roundRect(ctx, px, py, pw, ph, 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#93c5fd';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(px + pw / 3, py); ctx.lineTo(px + pw / 3, py + ph);
+        ctx.moveTo(px + (pw * 2) / 3, py); ctx.lineTo(px + (pw * 2) / 3, py + ph);
+        ctx.moveTo(px, py + ph / 2); ctx.lineTo(px + pw, py + ph / 2);
+        ctx.stroke();
+
+        if (sunFactor > 0.2) {
+            ctx.fillStyle = 'rgba(255, 255, 255, ' + (sunFactor * 0.25) + ')';
+            ctx.fillRect(px + 2, py + 2, pw * 0.4, ph - 4);
+        }
+    }
+
+    // 9. Сучасна стійка акумуляторів біля будинку
+    const maxVisibleBats = Math.min(state.batteries, 5);
+    const fillRatio = state.storedEnergy / state.batteries;
+    for (let i = 0; i < maxVisibleBats; i++) {
+        const bx = houseX + houseW + 14;
+        const by = groundY - 18 - i * 16;
+        ctx.fillStyle = '#1e293b';
+        roundRect(ctx, bx, by, 30, 14, 3);
+        ctx.fill();
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = fillRatio > 0.5 ? '#38bdf8' : (fillRatio > 0.2 ? '#facc15' : '#ef4444');
+        roundRect(ctx, bx + 3, by + 3, 24 * fillRatio, 8, 2);
+        ctx.fill();
+    }
+
+    // 10. Декоративний кущ біля входу
+    ctx.fillStyle = sunFactor > 0.2 ? '#15803d' : '#064e3b';
+    ctx.beginPath();
+    ctx.arc(houseX + 8, groundY - 6, 10, 0, Math.PI * 2);
+    ctx.arc(houseX + 18, groundY - 5, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 11. Стилізований живий персонаж
+    const charX = houseX + houseW * 0.72;
+    const breathe = Math.sin(state.animTime * 4) * 1.5;
+    const charY = groundY - 44 + breathe;
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+    ctx.beginPath();
+    ctx.ellipse(charX + 10, groundY - 2, 11, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#1e293b';
+    roundRect(ctx, charX + 4, groundY - 16, 5, 14, 2);
+    roundRect(ctx, charX + 11, groundY - 16, 5, 14, 2);
+    ctx.fill();
+
+    ctx.fillStyle = state.warmth < 50 ? '#3b82f6' : '#f97316';
+    roundRect(ctx, charX + 2, charY + 15, 16, 18, 5);
+    ctx.fill();
+
+    ctx.fillStyle = '#fed7aa';
+    ctx.beginPath();
+    ctx.arc(charX + 10, charY + 8, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#451a03';
+    ctx.beginPath();
+    ctx.arc(charX + 10, charY + 5, 8.5, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    if (state.hunger < 50 || state.warmth < 50) {
+        const bubbleY = charY - 18 + Math.sin(state.animTime * 5) * 2;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        roundRect(ctx, charX - 4, bubbleY - 14, 28, 20, 8);
+        ctx.fill();
+        ctx.font = '13px sans-serif';
+        ctx.fillText(state.warmth < 50 ? '🥶' : '🍔', charX + 2, bubbleY);
+    }
+}
+
+renderApplianceButtons();
+let lastTime = performance.now();
+
+function gameLoop(now) {
+    const dt = (now - lastTime) / 1000;
+    lastTime = now;
+
+    if (!isGameOver) {
+        updateSimulation(dt);
+    }
+    renderScene();
+
+    requestAnimationFrame(gameLoop);
+}
+
+document.getElementById('restartAfterLossBtn').onclick = async () => {
+    isGameOver = true;
+    await clearSave();
+    location.reload();
+};
+
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
