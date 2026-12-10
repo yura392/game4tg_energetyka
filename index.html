@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Енергетика</title>
     <script src="https://telegram.org"></script>
+    <script src="https://sad.adsgram.ai/js/sad.min.js"></script>
     <style>
         * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
         body {
@@ -754,35 +755,35 @@ document.getElementById('speedBtn').onclick = async (e) => {
 
     btn.dataset.loading = 'true';
 
-    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob) {
-        const { AdMob, RewardAdPluginEvents } = window.Capacitor.Plugins;
+    // 1. Якщо гра відкрита в Telegram і завантажений AdsGram SDK
+    if (window.Adsgram) {
         btn.textContent = '⏳ Реклама...';
         try {
-            await AdMob.initialize();
-            const listener = await AdMob.addListener(RewardAdPluginEvents.Rewarded, () => {
-                state.boostTimer = 240;
-                state.timeSpeed = 5;
-                listener.remove();
-            });
-            await AdMob.prepareRewardVideoAd({
-                adId: 'ca-app-pub-3940256099942544/5224354917',
-                isTesting: true
-            });
-            await AdMob.showRewardVideoAd();
+            const AdController = window.Adsgram.init({ blockId: "64793" });
+            await AdController.show();
+            // Гравець додивився рекламу до кінця — вмикаємо x5 на 4 хвилини
+            state.boostTimer = 240;
+            state.timeSpeed = 5;
+            playSound('upgrade');
+            saveGame();
         } catch (err) {
-            alert('Не вдалося завантажити рекламу.');
+            // Гравець закрив рекламу раніше часу або виникла помилка завантаження
+            console.log('Рекламу не додивилися або помилка:', err);
         } finally {
             delete btn.dataset.loading;
         }
     } else {
-        btn.textContent = '⏳ Реклама (3с)...';
+        // 2. Запасний режим, якщо ви тестуєте гру просто в браузері на ПК
+        btn.textContent = '⏳ Тест (3с)...';
         setTimeout(() => {
             state.boostTimer = 240;
             state.timeSpeed = 5;
+            saveGame();
             delete btn.dataset.loading;
         }, 3000);
     }
 };
+
 
 
 function roundRect(ctx, x, y, w, h, r) {
