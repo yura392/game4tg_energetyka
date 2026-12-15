@@ -784,10 +784,6 @@ document.getElementById('buyWindBtn').onclick = () => {
     }
 };
 
-function isTelegramMiniApp() {
-    return Boolean(window.Adsgram && window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData);
-}
-
 document.getElementById('speedBtn').onclick = async (e) => {
     e.stopPropagation();
     const btn = e.currentTarget;
@@ -795,7 +791,7 @@ document.getElementById('speedBtn').onclick = async (e) => {
 
     btn.dataset.loading = 'true';
 
-    if (isTelegramMiniApp()) {
+    if (window.Adsgram && window.location.protocol.startsWith('http')) {
         btn.textContent = '⏳ Реклама...';
         try {
             const AdController = window.Adsgram.init({ blockId: "64793" });
@@ -805,7 +801,7 @@ document.getElementById('speedBtn').onclick = async (e) => {
             playSound('upgrade');
             saveGame();
         } catch (err) {
-            console.log('Рекламу не додивилися або помилка:', err);
+            console.log('Рекламу не додивилися або відкрито поза Telegram:', err);
         } finally {
             delete btn.dataset.loading;
         }
@@ -847,14 +843,14 @@ document.getElementById('reviveAdBtn').onclick = async (e) => {
         saveGame();
     };
 
-    if (isTelegramMiniApp()) {
+    if (window.Adsgram && window.location.protocol.startsWith('http')) {
         btn.textContent = '⏳ Завантаження реклами...';
         try {
             const AdController = window.Adsgram.init({ blockId: "64793" });
             await AdController.show();
             applyReviveBonus();
         } catch (err) {
-            console.log('Рекламу не додивилися або помилка:', err);
+            console.log('Рекламу не додивилися або відкрито поза Telegram:', err);
         } finally {
             btn.textContent = '🎬 Продовжити (+30% АКБ)';
             delete btn.dataset.loading;
@@ -868,6 +864,7 @@ document.getElementById('reviveAdBtn').onclick = async (e) => {
         }, 3000);
     }
 };
+
 
 document.getElementById('restartAfterLossBtn').onclick = async () => {
     await fullRestartGame();
