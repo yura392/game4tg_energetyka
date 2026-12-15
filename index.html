@@ -233,6 +233,8 @@
 <script>
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
+const appListEl = document.getElementById('appList');
+
 
 function resize() {
     canvas.width = window.innerWidth;
@@ -653,8 +655,6 @@ function updateSimulation(dt) {
     updateUI(currentSolarKw, currentWindKw, netKw);
 }
 
-const appListEl = document.getElementById('appList');
-
 function renderApplianceButtons() {
     appListEl.innerHTML = '';
     state.appliances.forEach(app => {
@@ -670,6 +670,7 @@ function renderApplianceButtons() {
         appListEl.appendChild(btn);
     });
 }
+
 
 function updateUI(currentSolarKw, currentWindKw, netKw) {
     document.getElementById('moneyVal').textContent = Math.floor(state.money);
