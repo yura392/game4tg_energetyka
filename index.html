@@ -785,6 +785,16 @@ document.getElementById('buyWindBtn').onclick = () => {
     }
 };
 
+// Ініціалізуємо контролер AdsGram ОДИН РАЗ при завантаженні сторінки
+let AdController = null;
+if (window.Adsgram) {
+    try {
+        AdController = window.Adsgram.init({ blockId: "64793" });
+    } catch (e) {
+        console.error('Помилка ініціалізації AdsGram:', e);
+    }
+}
+
 document.getElementById('speedBtn').onclick = async (e) => {
     e.stopPropagation();
     const btn = e.currentTarget;
@@ -792,19 +802,22 @@ document.getElementById('speedBtn').onclick = async (e) => {
 
     btn.dataset.loading = 'true';
 
-    if (window.Adsgram && window.location.protocol.startsWith('http')) {
+    if (AdController && window.location.protocol.startsWith('http')) {
         btn.textContent = '⏳ Реклама...';
         try {
-            const AdController = window.Adsgram.init({ blockId: "64793" });
-            await AdController.show();
-            state.boostTimer = 240;
-            state.timeSpeed = 5;
-            playSound('upgrade');
-            saveGame();
+            const result = await AdController.show();
+            if (result && result.done) {
+                state.boostTimer = 240;
+                state.timeSpeed = 5;
+                playSound('upgrade');
+                saveGame();
+            }
         } catch (err) {
-            console.log('Рекламу не додивилися або відкрито поза Telegram:', err);
+            console.log('AdsGram не показав рекламу:', err);
+            alert('Реклама недоступна: ' + (err?.description || JSON.stringify(err)));
         } finally {
             delete btn.dataset.loading;
+            btn.textContent = '🎬 x5 (4 хв)';
         }
     } else {
         btn.textContent = '⏳ Тест (3с)...';
@@ -814,6 +827,7 @@ document.getElementById('speedBtn').onclick = async (e) => {
             playSound('upgrade');
             saveGame();
             delete btn.dataset.loading;
+            btn.textContent = '🎬 x5 (4 хв)';
         }, 3000);
     }
 };
@@ -844,14 +858,16 @@ document.getElementById('reviveAdBtn').onclick = async (e) => {
         saveGame();
     };
 
-    if (window.Adsgram && window.location.protocol.startsWith('http')) {
+    if (AdController && window.location.protocol.startsWith('http')) {
         btn.textContent = '⏳ Завантаження реклами...';
         try {
-            const AdController = window.Adsgram.init({ blockId: "64793" });
-            await AdController.show();
-            applyReviveBonus();
+            const result = await AdController.show();
+            if (result && result.done) {
+                applyReviveBonus();
+            }
         } catch (err) {
-            console.log('Рекламу не додивилися або відкрито поза Telegram:', err);
+            console.log('AdsGram не показав рекламу:', err);
+            alert('Реклама недоступна: ' + (err?.description || JSON.stringify(err)));
         } finally {
             btn.textContent = '🎬 Продовжити (+30% АКБ)';
             delete btn.dataset.loading;
@@ -865,7 +881,6 @@ document.getElementById('reviveAdBtn').onclick = async (e) => {
         }, 3000);
     }
 };
-
 
 document.getElementById('restartAfterLossBtn').onclick = async () => {
     await fullRestartGame();
