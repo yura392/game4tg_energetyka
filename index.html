@@ -785,64 +785,38 @@ document.getElementById('buyWindBtn').onclick = () => {
     }
 };
 
-// Ініціалізуємо контролер AdsGram ОДИН РАЗ при завантаженні сторінки
-let AdController = null;
-function getAdController() {
-    if (!AdController && window.Adsgram) {
-        try {
-            AdController = window.Adsgram.init({ blockId: "64793" });
-        } catch (e) {
-            console.error('Помилка ініціалізації AdsGram:', e);
-        }
-    }
-    return AdController;
-}
-getAdController();
-
 document.getElementById('speedBtn').onclick = async (e) => {
-    e.stopPropagation();
     const btn = e.currentTarget;
     if (state.boostTimer > 0 || btn.dataset.loading) return;
 
-    const controller = getAdController();
-    if (!controller) {
-        alert('Рекламний модуль AdsGram ще не завантажився. Спробуйте через пару секунд.');
-        return;
-    }
-
     btn.dataset.loading = 'true';
-    btn.textContent = '⏳ Реклама...';
 
-    try {
-        const result = await controller.show();
-        if (result && result.done) {
+    if (window.Adsgram) {
+        btn.textContent = '⏳ Реклама...';
+        try {
+            const AdController = window.Adsgram.init({ blockId: "64793" });
+            await AdController.show();
             state.boostTimer = 240;
             state.timeSpeed = 5;
             playSound('upgrade');
             saveGame();
+        } catch (err) {
+            console.log('Рекламу не додивилися або помилка:', err);
+        } finally {
+            delete btn.dataset.loading;
+            btn.textContent = '🎬 x5 (4 хв)';
         }
-    } catch (err) {
-        console.log('AdsGram не показав рекламу:', err);
-        alert('Реклама недоступна: ' + (err?.description || JSON.stringify(err)));
-    } finally {
+    } else {
+        alert('Блокується завантаження реклами (перевірте, чи не увімкнено на телефоні DNS AdGuard або VPN).');
         delete btn.dataset.loading;
-        btn.textContent = '🎬 x5 (4 хв)';
     }
 };
 
 document.getElementById('reviveAdBtn').onclick = async (e) => {
-    e.stopPropagation();
     const btn = e.currentTarget;
     if (btn.dataset.loading) return;
 
-    const controller = getAdController();
-    if (!controller) {
-        alert('Рекламний модуль AdsGram ще не завантажився. Спробуйте через пару секунд.');
-        return;
-    }
-
     btn.dataset.loading = 'true';
-    btn.textContent = '⏳ Завантаження реклами...';
 
     const applyReviveBonus = () => {
         const maxCapacity = state.batteries * 1.0;
@@ -864,16 +838,20 @@ document.getElementById('reviveAdBtn').onclick = async (e) => {
         saveGame();
     };
 
-    try {
-        const result = await controller.show();
-        if (result && result.done) {
+    if (window.Adsgram) {
+        btn.textContent = '⏳ Завантаження реклами...';
+        try {
+            const AdController = window.Adsgram.init({ blockId: "64793" });
+            await AdController.show();
             applyReviveBonus();
+        } catch (err) {
+            console.log('Рекламу не додивилися або помилка:', err);
+        } finally {
+            btn.textContent = '🎬 Продовжити (+30% АКБ)';
+            delete btn.dataset.loading;
         }
-    } catch (err) {
-        console.log('AdsGram не показав рекламу:', err);
-        alert('Реклама недоступна: ' + (err?.description || JSON.stringify(err)));
-    } finally {
-        btn.textContent = '🎬 Продовжити (+30% АКБ)';
+    } else {
+        alert('Блокується завантаження реклами (перевірте, чи не увімкнено на телефоні DNS AdGuard або VPN).');
         delete btn.dataset.loading;
     }
 };
